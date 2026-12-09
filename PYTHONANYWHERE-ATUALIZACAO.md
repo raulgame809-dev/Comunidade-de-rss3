@@ -6,8 +6,13 @@ O domínio informado pelo usuário é `https://dowloadrsscomunidade.pythonanywhe
 
 1. Faça uma cópia dos arquivos atualmente publicados no PythonAnywhere.
 2. **Não apague nem substitua o banco SQLite nem a pasta de perfis** (`data/companion.sqlite3` e `data/perfis`). O pacote de atualização não contém esses dados.
+   O backend cria a tabela de mensagens do chat ao iniciar. Preserve o banco: ele contém contas, amizades e, após o uso do chat, mensagens privadas individuais.
 3. Preserve as variáveis secretas já configuradas, especialmente `RESEND_API_KEY` e `RSS_EMAIL_FROM`.
 4. Atualize os arquivos da aplicação a partir do pacote de backend e recarregue a aplicação Web no painel PythonAnywhere.
+
+## Chat individual
+
+A versão atual do app envia texto pelo backend. Mensagens ficam armazenadas no SQLite do servidor sem expiração automática neste momento; não há criptografia ponta a ponta. Isso é chat individual entre amigos aceitos, não P2P, grupos ou chamadas.
 
 ## Administrador inicial
 

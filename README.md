@@ -18,10 +18,11 @@ Este projeto é isolado do site antigo. Não copia páginas, módulos, usuários
 - amizades, convites para jogar e avisos persistentes, com fila de e-mail Resend opcional;
 - elenco e limite de vagas definidos pelo time, pedidos para entrar, aprovação direta ou sala para teste;
 - campeonatos oficiais (X1 ou times), administração de permissões, análise de denúncias e suspensões temporárias;
-- registro/revogação de aparelhos, presença e APIs de sinalização/caixa opaca existentes;
+- conversas privadas individuais entre amigos aceitos, com histórico e atualização periódica pelo servidor;
+- registro/revogação de aparelhos, presença e APIs separadas de sinalização/caixa opaca P2P;
 - exportação de metadados básicos da conta.
 
-As salas de conversa e de teste são somente registros: o envio de mensagens permanece desligado no cliente. A caixa legada de conteúdo opaco e as APIs de sinalização não comprovam que um cliente ponta a ponta esteja pronto.
+O chat individual desta edição armazena mensagens de texto no banco do servidor e não é criptografado ponta a ponta. Apenas amigos aceitos podem abrir e ler a conversa; salas de teste, grupos, voz/vídeo e P2P não fazem parte deste chat.
 
 A API e a página estão servidas pela mesma origem, então o futuro app web pode chamar `/api/v1/...` sem CORS extra. Para apps nativos, HTTPS ainda é obrigatório quando publicado.
 
@@ -31,7 +32,7 @@ O aplicativo usa cadastro/login próprios, separados do site RSS antigo. Os perf
 
 ## Limites de segurança e conexão
 
-O servidor trata o conteúdo da caixa como uma string opaca, mas não consegue verificar que foi cifrada. Antes de receber mensagens reais, o aplicativo precisa implementar criptografia ponta a ponta no dispositivo e enviar somente envelopes cifrados. As chaves privadas e o histórico local não são guardados no servidor. Envelopes não entregues podem ficar temporariamente na caixa por até sete dias.
+O chat individual atual envia texto ao backend e o histórico fica no banco de dados do servidor sem expiração automática neste momento; não use para segredos. O servidor pode acessar o conteúdo. Isso é separado das rotas P2P legadas: a API trata a caixa P2P como string opaca, mas não consegue verificar que foi cifrada; envelopes P2P podem ficar temporariamente por até sete dias. O app Electron ainda não implementa um cliente WebRTC nem criptografia ponta a ponta.
 
 Esta API oferece signaling e store-and-forward HTTP. Ela não implementa o cliente WebRTC, TURN, retransmissão de mídia/arquivos grandes, push notifications nem relay ao vivo por WebSocket. Portanto, o backend é uma ajuda/fallback, não uma promessa de que toda conexão P2P funcionará ou nunca terá atraso. Ainda não foi feito teste de carga nem estimativa confirmada para 40 usuários.
 
@@ -88,7 +89,8 @@ As rotas de usuário usam `Authorization: Bearer <token>` após cadastro/login. 
 - pedidos/listagem/aceitação/recusa/cancelamento de amizade; listagem de amigos e aparelhos públicos
 - `GET /api/v1/transfers/players?q=...`, pedido de filiação OFC/Multi, resposta de jogador e lista de convites do time
 - `GET /api/v1/notifications`, entrega persistente offline e marcação de leitura; avisos novos também entram na fila de e-mail Resend
-- `/api/v1/friends/...` — amizade, chats de sala (sem envio de mensagem ainda) e convites para jogar
+- `/api/v1/friends/...` — amizade, criação de conversa individual e convites para jogar
+- `GET/POST /api/v1/chats/<thread_id>/messages` — histórico e envio de mensagens para amigos aceitos (até 2.000 caracteres; limite de 60 envios por minuto por conta; lista até as 100 mais recentes)
 - `/api/v1/teams/...` — pedidos para entrar no elenco, consulta dos pedidos pendentes do jogador, decisão direta/teste/recusa e limite configurável de elenco
 - `GET /api/v1/profiles?type=team` sem `q` — lista até 20 equipes sugeridas aleatoriamente; com `q`, pesquisa por nome/atributos
 - `/api/v1/reports` — denúncias; `/api/v1/admin/...` — administração, suspensão temporária e criação de campeonatos oficiais
@@ -97,11 +99,11 @@ As rotas de usuário usam `Authorization: Bearer <token>` após cadastro/login. 
 - `POST /api/v1/admin/top-gk` — administrador confirma/atualiza o total mensal e registra a referência de conferência; plataforma vem do perfil GK
 - `POST/GET /api/v1/p2p/signals` e ACK
 - `POST/GET /api/v1/p2p/inbox` e ACK
-- `GET /api/v1/export` — metadados básicos, não histórico de conversas
+- `GET /api/v1/export` — metadados básicos, não histórico de conversas; mensagens ficam no banco do servidor sem expiração automática neste momento
 
 ## Cliente Flutter (Windows)
 
-Veja `client_flutter/README.md`. O cliente já expõe edição de perfil, busca, amigos/convites de jogo, avisos, pedidos e gestão de elenco, campeonatos e telas administrativas conectadas às APIs. A aba independente de Chat foi removida; conversas e salas de teste aparecem dentro de Amigos, mas não permitem enviar mensagens. P2P e criptografia ponta a ponta no cliente, TURN/relay e distribuição para múltiplos usuários não são apresentados como prontos. O ambiente atual não tem Flutter/Dart, então não foi possível analisar nem compilar o cliente. Veja limitações e passos de build em `client_flutter/BUILD-NA-NUVEM.md`.
+Veja `client_flutter/README.md`. O cliente já expõe edição de perfil, busca, amigos/convites de jogo, avisos, pedidos e gestão de elenco, campeonatos e telas administrativas conectadas às APIs. A descrição acima se refere ao cliente Flutter, não ao Electron; o cliente Flutter ainda não envia mensagens. O chat por servidor foi conectado apenas na edição Electron. P2P e criptografia ponta a ponta no cliente, TURN/relay e distribuição para múltiplos usuários não são apresentados como prontos. O ambiente atual não tem Flutter/Dart, então não foi possível analisar nem compilar o cliente. Veja limitações e passos de build em `client_flutter/BUILD-NA-NUVEM.md`.
 
 ## Cliente nativo Windows
 

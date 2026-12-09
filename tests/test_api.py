@@ -68,6 +68,36 @@ class CompanionApiTests(unittest.TestCase):
         ordinary = self.client.get("/api/v1/admin/status", headers=self.headers(self.alice)).get_json()
         self.assertFalse(ordinary["is_admin"])
 
+    def test_direct_friend_chat_sends_and_persists_server_messages_with_access_control(self):
+        opened = self.client.post(f"/api/v1/friends/{self.bob_id}/chat", headers=self.headers(self.alice), json={})
+        self.assertEqual(opened.status_code, 200, opened.get_json())
+        thread_id = opened.get_json()["thread_id"]
+        self.assertTrue(opened.get_json()["messaging_enabled"])
+
+        listed_for_bob = self.client.get("/api/v1/chats", headers=self.headers(self.bob)).get_json()["chats"]
+        self.assertEqual(listed_for_bob[0]["thread_id"], thread_id)
+        self.assertTrue(listed_for_bob[0]["messaging_enabled"])
+
+        sent = self.client.post(f"/api/v1/chats/{thread_id}/messages", headers=self.headers(self.bob), json={"body": "Oi, vamos jogar?"})
+        self.assertEqual(sent.status_code, 201, sent.get_json())
+        history = self.client.get(f"/api/v1/chats/{thread_id}/messages", headers=self.headers(self.alice))
+        self.assertEqual(history.status_code, 200)
+        self.assertEqual(history.get_json()["messages"][0]["body"], "Oi, vamos jogar?")
+        self.assertEqual(history.get_json()["messages"][0]["sender_username"], "Bob_22")
+
+        denied = self.client.get(f"/api/v1/chats/{thread_id}/messages", headers=self.headers(self.stranger))
+        self.assertEqual(denied.status_code, 404)
+        not_friend = self.client.post(f"/api/v1/friends/{self.stranger_id}/chat", headers=self.headers(self.alice), json={})
+        self.assertEqual(not_friend.status_code, 403)
+        empty = self.client.post(f"/api/v1/chats/{thread_id}/messages", headers=self.headers(self.alice), json={"body": "   "})
+        self.assertEqual(empty.status_code, 400)
+        long = self.client.post(f"/api/v1/chats/{thread_id}/messages", headers=self.headers(self.alice), json={"body": "x" * 2001})
+        self.assertEqual(long.status_code, 400)
+        removed = self.client.delete(f"/api/v1/friends/{self.bob_id}", headers=self.headers(self.alice))
+        self.assertEqual(removed.status_code, 200)
+        revoked = self.client.get(f"/api/v1/chats/{thread_id}/messages", headers=self.headers(self.bob))
+        self.assertEqual(revoked.status_code, 404)
+
     def test_monthly_top_gk_uses_only_admin_confirmed_saves_and_profile_platform(self):
         admin = self.register("DitadormbappeOFC", "admin-stats-password-long")
         gk = self.register("Keeper_01", "keeper-test-password-long")

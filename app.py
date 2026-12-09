@@ -177,6 +177,14 @@ CREATE TABLE IF NOT EXISTS chat_threads (
   CHECK(participant_a <> participant_b),
   UNIQUE(participant_a, participant_b, kind)
 );
+CREATE TABLE IF NOT EXISTS chat_messages (
+  message_id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL REFERENCES chat_threads(thread_id) ON DELETE CASCADE,
+  sender_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  body TEXT NOT NULL CHECK(length(body) BETWEEN 1 AND 2000),
+  created_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_messages_thread_recent_idx ON chat_messages(thread_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS tournaments (
   tournament_id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -1072,7 +1080,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             thread_id = uuid.uuid4().hex
             connection.execute("INSERT INTO chat_threads(thread_id,participant_a,participant_b,kind,created_at) VALUES(?,?,?,'friend',?)", (thread_id, a, b, now_ts()))
             connection.commit()
-        return jsonify(thread_id=thread_id, status="created", messaging_enabled=False)
+        return jsonify(thread_id=thread_id, status="created", messaging_enabled=True)
 
     @app.post(f"{API_PREFIX}/friends/<friend_id>/game-invites")
     @require_auth
@@ -1122,12 +1130,52 @@ def create_app(test_config: dict | None = None) -> Flask:
     @require_auth
     def list_chats():
         user_id = g.current_user["user_id"]
-        rows = get_db().execute("SELECT t.thread_id,t.kind,t.created_at,CASE WHEN t.participant_a=? THEN t.participant_b ELSE t.participant_a END AS other_id,u.username FROM chat_threads t JOIN users u ON u.user_id=CASE WHEN t.participant_a=? THEN t.participant_b ELSE t.participant_a END WHERE (t.participant_a=? OR t.participant_b=?) AND t.archived_at IS NULL ORDER BY t.created_at DESC", (user_id, user_id, user_id, user_id)).fetchall()
+        rows = get_db().execute("SELECT t.thread_id,t.kind,t.created_at,CASE WHEN t.participant_a=? THEN t.participant_b ELSE t.participant_a END AS other_id,u.username,(SELECT m.body FROM chat_messages m WHERE m.thread_id=t.thread_id ORDER BY m.created_at DESC LIMIT 1) AS last_message,(SELECT m.created_at FROM chat_messages m WHERE m.thread_id=t.thread_id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at FROM chat_threads t JOIN users u ON u.user_id=CASE WHEN t.participant_a=? THEN t.participant_b ELSE t.participant_a END WHERE (t.participant_a=? OR t.participant_b=?) AND t.archived_at IS NULL ORDER BY COALESCE(last_message_at,t.created_at) DESC", (user_id, user_id, user_id, user_id)).fetchall()
         result = []
         for row in rows:
             profile = read_profile(row["other_id"], row["username"])
-            result.append({"thread_id": row["thread_id"], "kind": row["kind"], "created_at": iso_time(row["created_at"]), "other_user": public_profile(profile), "messaging_enabled": False})
+            result.append({"thread_id": row["thread_id"], "kind": row["kind"], "created_at": iso_time(row["created_at"]), "other_user": public_profile(profile), "messaging_enabled": row["kind"] == "friend", "last_message": row["last_message"], "last_message_at": iso_time(row["last_message_at"]) if row["last_message_at"] else None})
         return jsonify(chats=result)
+
+    def chat_message_json(row):
+        return {"message_id": row["message_id"], "sender_id": row["sender_id"], "sender_username": row["sender_username"], "body": row["body"], "created_at": iso_time(row["created_at"])}
+
+    def accessible_friend_thread(connection, thread_id, user_id):
+        row = connection.execute("SELECT thread_id,participant_a,participant_b FROM chat_threads WHERE thread_id=? AND kind='friend' AND archived_at IS NULL AND (participant_a=? OR participant_b=?)", (thread_id, user_id, user_id)).fetchone()
+        if not row or not is_friend(connection, row["participant_a"], row["participant_b"]):
+            return None
+        return row
+
+    @app.get(f"{API_PREFIX}/chats/<thread_id>/messages")
+    @require_auth
+    def list_chat_messages(thread_id):
+        connection = get_db()
+        if not accessible_friend_thread(connection, thread_id, g.current_user["user_id"]):
+            return api_error("Conversa não encontrada ou sem permissão.", 404)
+        rows = connection.execute("SELECT * FROM (SELECT m.message_id,m.sender_id,u.username AS sender_username,m.body,m.created_at FROM chat_messages m JOIN users u ON u.user_id=m.sender_id WHERE m.thread_id=? ORDER BY m.created_at DESC LIMIT 100) ORDER BY created_at ASC", (thread_id,)).fetchall()
+        return jsonify(thread_id=thread_id, messages=[chat_message_json(row) for row in rows], retention="mensagens armazenadas no servidor até exclusão da conta")
+
+    @app.post(f"{API_PREFIX}/chats/<thread_id>/messages")
+    @require_auth
+    def send_chat_message(thread_id):
+        body = json_object()
+        text = body.get("body") if body else None
+        if not isinstance(text, str):
+            return api_error("Escreva uma mensagem de texto.", 400)
+        text = text.strip()
+        if not text or len(text) > 2000:
+            return api_error("A mensagem deve ter entre 1 e 2.000 caracteres.", 400)
+        connection = get_db()
+        if not accessible_friend_thread(connection, thread_id, g.current_user["user_id"]):
+            return api_error("Conversa não encontrada ou sem permissão.", 404)
+        if not rate_limit(f"chat-send:{g.current_user['user_id']}", 60, 60):
+            return api_error("Você enviou mensagens rápido demais. Aguarde um minuto.", 429)
+        message_id = uuid.uuid4().hex
+        created = now_ts()
+        connection.execute("INSERT INTO chat_messages(message_id,thread_id,sender_id,body,created_at) VALUES(?,?,?,?,?)", (message_id, thread_id, g.current_user["user_id"], text, created))
+        connection.commit()
+        row = connection.execute("SELECT m.message_id,m.sender_id,u.username AS sender_username,m.body,m.created_at FROM chat_messages m JOIN users u ON u.user_id=m.sender_id WHERE m.message_id=?", (message_id,)).fetchone()
+        return jsonify(message=chat_message_json(row)), 201
 
     @app.get(f"{API_PREFIX}/transfers/players")
     @require_auth

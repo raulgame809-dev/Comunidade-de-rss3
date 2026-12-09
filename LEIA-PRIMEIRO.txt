@@ -1,0 +1,9 @@
+PACOTE COMPLETO DE CODIGO-FONTE RSS COMPANION (CHAT ATUALIZADO)
+
+Inclui backend Flask/PythonAnywhere, app Electron atualizado, pagina de downloads, testes, documentacao e workflow GitHub Actions.
+
+O chat incluido e individual por texto entre amigos aceitos, armazenado no servidor sem criptografia ponta a ponta e sem expiracao automatica. Nao envie segredos.
+
+Este ZIP contem CODIGO-FONTE. Nao contem .exe pronto, banco de dados ou credenciais. O backend nao foi enviado ao PythonAnywhere, e o app ainda precisa ser empacotado/testado.
+
+Para o backend, leia PYTHONANYWHERE-ATUALIZACAO.md. Para gerar o instalador Windows via GitHub, leia desktop-app/BUILD-WINDOWS.md e use .github/workflows/build-rss-desktop.yml.

@@ -17,7 +17,8 @@ O workflow também roda quando mudanças são enviadas a `desktop-app/**` ou ao 
 
 - O código fonte não é um instalador e nenhum `.exe` acompanha este pacote.
 - A integração com a API é parcial; não foi validado o fluxo completo no Electron contra o servidor público.
-- Algumas áreas ainda são locais ou não integradas, incluindo conversas/mensagens persistentes, amistosos, relatórios de comprovante e parte da moderação/estatísticas.
+- O chat individual por texto usa a API, guarda mensagens no banco do servidor sem criptografia ponta a ponta e atualiza a conversa a cada quatro segundos. O servidor não aplica expiração automática; não envie segredos. Grupos, salas de teste, chamadas e P2P não fazem parte do chat.
+- Algumas outras áreas ainda são locais ou não integradas, incluindo amistosos, relatórios de comprovante e parte da moderação/estatísticas.
 - Os totais do Top GK agora são mensais e separados por plataforma no backend, mas só entram no ranking depois da confirmação administrativa. A confirmação precisa registrar uma referência de conferência; o app não valida automaticamente o relatório original.
 - A alteração de banner usa o endpoint de mídia e precisa de teste funcional autenticado no Electron.
 - Erros da API são apresentados na interface da aplicação. Erros nativos de Windows, encerramentos forçados e falhas fora do controle do app não podem ser garantidamente substituídos por uma tela própria.
