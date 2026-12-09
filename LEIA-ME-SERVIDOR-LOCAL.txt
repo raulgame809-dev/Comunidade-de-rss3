@@ -1,0 +1,24 @@
+RSS COMPANION — SERVIDOR LOCAL PARA TESTE
+
+IMPORTANTE
+Este pacote e um backend local separado do site RSS antigo. Nao altera o site antigo, nao publica nada na internet e nao e um servidor compartilhado. O app e o servidor precisam estar rodando no mesmo computador para este teste.
+
+COMO INICIAR
+1. Extraia todo o ZIP para uma pasta no Windows.
+2. O computador precisa ter Python 3.11 ou mais recente. Se nao tiver, instale Python e marque a opcao "Add python.exe to PATH" durante a instalacao.
+3. Abra INICIAR-SERVIDOR-LOCAL.bat com dois cliques. Na primeira vez ele cria um ambiente local e instala Flask; precisa de internet. Nao feche a janela preta enquanto estiver usando o app.
+4. O navegador deve abrir o teste do servidor. Se aparecer JSON com status "ok", o servidor esta rodando.
+5. Abra o app RSS Companion. No campo "Endereco do servidor", digite exatamente:
+   http://127.0.0.1:8001/api/v1
+6. No app, toque/clique em "Criar conta" e cadastre uma conta de teste. Agora são obrigatórios: nick no site, e-mail, nick do Roblox, senha e aceite dos Termos de Uso. Para perfil de time, informe também o nome do time.
+7. Para ativar a área de Administração local, cadastre primeiro a conta proprietária e defina a variável de ambiente Windows RSS_OWNER_USERNAME com o nick exato dessa conta; feche e reabra o servidor. Sem essa configuração, nenhum usuário é administrador. Administradores adicionais só podem ser promovidos por essa conta.
+8. E-mail Resend é opcional para teste local. Para habilitar, configure RESEND_API_KEY e RSS_EMAIL_FROM como variáveis de ambiente do servidor (nunca no app/código), usando chave e remetente/domínio válidos no Resend; reinicie o servidor.
+
+ONDE FICAM OS DADOS
+As contas e perfis criados localmente ficam na subpasta data desta pasta. Guarde essa pasta se quiser preservar os dados; nao a envie para ninguem.
+
+LIMITES
+- Este servidor local serve para testar no mesmo computador. Outras pessoas nao conseguem usar a conta/servidor pela internet.
+- Amigos, pedidos de elenco, convites de jogo, campeonatos e administração usam as rotas atuais; salas de conversa/teste não enviam mensagens.
+- Este pacote nao instala Flutter e nao compila o .exe. O cliente não foi analisado/compilado neste ambiente; não distribua a aplicação ainda.
+- Nao use este servidor de desenvolvimento para dados importantes ou acesso publico.
