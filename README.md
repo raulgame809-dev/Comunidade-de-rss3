@@ -72,7 +72,8 @@ O backend usa um SQLite próprio (`data/companion.sqlite3` por padrão), separad
 - `RSS_BACKEND_DB` — caminho do banco SQLite de contas e relações.
 - `RSS_PROFILE_DIR` — pasta de arquivos JSON dos perfis; por padrão `data/perfis/`.
 - `RSS_ALLOWED_ORIGINS` — origens web autorizadas, separadas por vírgula, se o app for hospedado em outra origem.
-- `RSS_OWNER_USERNAME` — usuário do app que será o proprietário da Administração. Cadastre a conta primeiro; até essa variável ser configurada, nenhuma conta recebe acesso de administrador.
+- `RSS_ADMIN_USERNAME` — nick único do site com administração inicial; padrão `DitadormbappeOFC`. O perfil de exibição não é usado para conceder esse acesso.
+- `RSS_OWNER_USERNAME` — proprietário que pode conceder/remover outros administradores; opcional.
 - `RESEND_API_KEY` e `RSS_EMAIL_FROM` — chave e remetente verificado do Resend. Sem ambos, os e-mails ficam na fila do servidor; configure como segredos e reinicie o backend. Nunca coloque a chave no código.
 - `PORT` — porta local; padrão `8001`.
 
@@ -92,6 +93,8 @@ As rotas de usuário usam `Authorization: Bearer <token>` após cadastro/login. 
 - `GET /api/v1/profiles?type=team` sem `q` — lista até 20 equipes sugeridas aleatoriamente; com `q`, pesquisa por nome/atributos
 - `/api/v1/reports` — denúncias; `/api/v1/admin/...` — administração, suspensão temporária e criação de campeonatos oficiais
 - `/api/v1/tournaments` — campeonatos filtrados por categoria de jogador/time e elegibilidade geral ou lista manual
+- `GET /api/v1/rankings/top-gk?season=AAAA-MM&platform=Mobile|Console|PC` — defesas mensais confirmadas
+- `POST /api/v1/admin/top-gk` — administrador confirma/atualiza o total mensal e registra a referência de conferência; plataforma vem do perfil GK
 - `POST/GET /api/v1/p2p/signals` e ACK
 - `POST/GET /api/v1/p2p/inbox` e ACK
 - `GET /api/v1/export` — metadados básicos, não histórico de conversas
@@ -110,4 +113,4 @@ Este ambiente é Linux e não compila Windows. A compilação final precisa roda
 
 A pasta `desktop-app/` empacota a interface local do RSS Companion em uma janela Electron. O código de empacotamento e o workflow Windows estão em `desktop-app/BUILD-WINDOWS.md` e `.github/workflows/build-rss-desktop.yml`. No GitHub Actions, o instalador `.exe` sai como artefato `RSS-Companion-Windows` após um build bem-sucedido.
 
-Esta edição desktop é um invólucro da interface HTML e não é o cliente Flutter nativo. O perfil e a lista local de cadastros ficam nesta instalação; o app valida o formato do e-mail e evita duplicar nick/e-mail apenas entre esses cadastros locais. Isso não confirma que a caixa de e-mail existe nem consulta a base do site. A tela de vínculos OFC/Multi só mostra os vínculos recebidos; ainda não há conexão com o servidor publicado, então equipes, avisos, mensagens, estatísticas e análises reais não sincronizam com outros usuários. O Top GK só lista defesas de relatórios mensais confirmados quando essa fonte estiver conectada.
+Esta edição desktop é um invólucro da interface HTML e não é o cliente Flutter nativo. O Electron chama a API HTTPS de `dowloadrsscomunidade.pythonanywhere.com` por uma ponte IPC restrita; cadastro/login, perfil, banner, pesquisa, amizades, pedidos OFC/Multi, avisos, campeonatos e Top GK usam as rotas do backend. O token é salvo com `safeStorage` quando disponível. Erros de API aparecem dentro do app, não como janela de erro do Windows. O Top GK é mensal, separado por plataforma, e só lista totais de defesas confirmados por administrador com uma referência de conferência. A publicação no PythonAnywhere e o instalador Windows ainda precisam ser executados e testados fora deste ambiente.

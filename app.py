@@ -120,6 +120,18 @@ CREATE TABLE IF NOT EXISTS user_bans (
   created_at REAL NOT NULL,
   expires_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS goalkeeper_season_totals (
+  stat_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  season TEXT NOT NULL,
+  platform TEXT NOT NULL CHECK(platform IN ('Mobile','Console','PC')),
+  saves INTEGER NOT NULL CHECK(saves BETWEEN 0 AND 1000000),
+  source_note TEXT NOT NULL,
+  confirmed_by TEXT NOT NULL REFERENCES users(user_id),
+  confirmed_at REAL NOT NULL,
+  UNIQUE(user_id, season)
+);
+CREATE INDEX IF NOT EXISTS goalkeeper_season_rank_idx ON goalkeeper_season_totals(season,platform,saves DESC);
 CREATE TABLE IF NOT EXISTS reports (
   report_id TEXT PRIMARY KEY,
   reporter_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
@@ -287,6 +299,7 @@ def create_app(test_config: dict | None = None) -> Flask:
         ALLOWED_ORIGINS=[origin.strip() for origin in os.environ.get("RSS_ALLOWED_ORIGINS", "").split(",") if origin.strip()],
         PROFILE_DIR=os.environ.get("RSS_PROFILE_DIR", str(Path(__file__).parent / "data" / "perfis")),
         RSS_OWNER_USERNAME=os.environ.get("RSS_OWNER_USERNAME", "").strip().casefold(),
+        RSS_ADMIN_USERNAME=(os.environ.get("RSS_ADMIN_USERNAME", "DitadormbappeOFC").strip() or "DitadormbappeOFC").casefold(),
         RESEND_API_KEY=os.environ.get("RESEND_API_KEY", ""),
         RSS_EMAIL_FROM=os.environ.get("RSS_EMAIL_FROM", ""),
         RESEND_API_URL="https://api.resend.com/emails",
@@ -687,7 +700,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                 return api_error("O apelido deve ter entre 3 e 32 caracteres.", 400)
             if not isinstance(game_username, str) or not re.fullmatch(r"[A-Za-z0-9_]{3,20}", game_username):
                 return api_error("O nick do Roblox deve ter de 3 a 20 letras, números ou _.", 400)
-            if not isinstance(position, str) or position not in PROFILE_POSITIONS:
+            if not isinstance(position, str) or (position and position not in PROFILE_POSITIONS):
                 return api_error("Selecione GK, Finalizador, Assistente ou Skiller.", 400)
             if not isinstance(platform, str) or (platform and platform not in PROFILE_PLATFORMS):
                 return api_error("Selecione PC, Console ou Mobile.", 400)
@@ -826,7 +839,13 @@ def create_app(test_config: dict | None = None) -> Flask:
         return bool(row and row["username_norm"] == owner_username)
 
     def is_admin(user_id: str) -> bool:
-        return is_owner(user_id) or get_db().execute("SELECT 1 FROM admin_accounts WHERE user_id=?", (user_id,)).fetchone() is not None
+        if is_owner(user_id) or get_db().execute("SELECT 1 FROM admin_accounts WHERE user_id=?", (user_id,)).fetchone() is not None:
+            return True
+        configured_admin = app.config.get("RSS_ADMIN_USERNAME", "").strip().casefold()
+        if not configured_admin:
+            return False
+        row = get_db().execute("SELECT username_norm FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return bool(row and row["username_norm"] == configured_admin)
 
     def admin_required(handler):
         @wraps(handler)
@@ -849,6 +868,11 @@ def create_app(test_config: dict | None = None) -> Flask:
         owner = app.config.get("RSS_OWNER_USERNAME", "").strip().casefold()
         if owner:
             row = connection.execute("SELECT user_id FROM users WHERE username_norm=?", (owner,)).fetchone()
+            if row:
+                ids.add(row["user_id"])
+        configured_admin = app.config.get("RSS_ADMIN_USERNAME", "").strip().casefold()
+        if configured_admin:
+            row = connection.execute("SELECT user_id FROM users WHERE username_norm=?", (configured_admin,)).fetchone()
             if row:
                 ids.add(row["user_id"])
         return ids
@@ -1328,11 +1352,69 @@ def create_app(test_config: dict | None = None) -> Flask:
         mimetype = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}[matches[0].suffix.lower()]
         return send_file(matches[0], mimetype=mimetype, conditional=True, max_age=0)
 
+    @app.get(f"{API_PREFIX}/rankings/top-gk")
+    @require_auth
+    def get_top_goalkeepers():
+        season = request.args.get("season", datetime.now(timezone.utc).strftime("%Y-%m"))
+        platform = request.args.get("platform", "Mobile")
+        if not isinstance(season, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", season):
+            return api_error("Informe uma temporada no formato AAAA-MM.", 400)
+        if platform not in {"Mobile", "Console", "PC"}:
+            return api_error("Plataforma inválida.", 400)
+        rows = get_db().execute(
+            "SELECT s.user_id,s.saves,u.username FROM goalkeeper_season_totals s JOIN users u ON u.user_id=s.user_id WHERE s.season=? AND s.platform=? ORDER BY s.saves DESC,u.username_norm LIMIT 100",
+            (season, platform),
+        ).fetchall()
+        entries = []
+        for row in rows:
+            profile = read_profile(row["user_id"], row["username"])
+            entries.append({"user_id": row["user_id"], "username": row["username"], "display_name": profile.get("display_name") or row["username"], "platform": platform, "saves": row["saves"]})
+        return jsonify(season=season, platform=platform, entries=entries, basis="defesas mensais confirmadas pela administração")
+
+    @app.post(f"{API_PREFIX}/admin/top-gk")
+    @require_auth
+    @admin_required
+    def set_top_goalkeeper_total():
+        body = json_object()
+        if not body:
+            return api_error("Informe jogador, temporada, defesas e referência da conferência.", 400)
+        username = body.get("username")
+        season = body.get("season")
+        source_note = body.get("source_note")
+        try:
+            saves = int(body.get("saves"))
+        except (TypeError, ValueError):
+            return api_error("O total de defesas deve ser um número inteiro.", 400)
+        if not isinstance(username, str) or not USERNAME_RE.fullmatch(username):
+            return api_error("Informe o nick único do site do jogador.", 400)
+        if not isinstance(season, str) or not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", season):
+            return api_error("Informe a temporada no formato AAAA-MM.", 400)
+        if not 0 <= saves <= 1000000:
+            return api_error("O total de defesas deve ficar entre 0 e 1.000.000.", 400)
+        if not isinstance(source_note, str) or not 4 <= len(source_note.strip()) <= 240:
+            return api_error("Descreva a referência usada para conferir as defesas (4–240 caracteres).", 400)
+        account = get_db().execute("SELECT user_id,username FROM users WHERE username_norm=?", (username.casefold(),)).fetchone()
+        if not account:
+            return api_error("Jogador não encontrado.", 404)
+        profile = read_profile(account["user_id"], account["username"])
+        if profile.get("role") != "player" or profile.get("position") != "GK":
+            return api_error("O perfil precisa ser de jogador e estar marcado como GK.", 400)
+        platform = profile.get("platform")
+        if platform not in {"Mobile", "Console", "PC"}:
+            return api_error("O jogador precisa ter uma plataforma válida no perfil.", 400)
+        current = now_ts()
+        get_db().execute(
+            "INSERT INTO goalkeeper_season_totals(stat_id,user_id,season,platform,saves,source_note,confirmed_by,confirmed_at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id,season) DO UPDATE SET platform=excluded.platform,saves=excluded.saves,source_note=excluded.source_note,confirmed_by=excluded.confirmed_by,confirmed_at=excluded.confirmed_at",
+            (uuid.uuid4().hex, account["user_id"], season, platform, saves, source_note.strip(), g.current_user["user_id"], current),
+        )
+        get_db().commit()
+        return jsonify(confirmed=True, username=account["username"], season=season, platform=platform, saves=saves), 201
+
     @app.get(f"{API_PREFIX}/admin/status")
     @require_auth
     def admin_status():
         user_id = g.current_user["user_id"]
-        configured = bool(app.config.get("RSS_OWNER_USERNAME", "").strip())
+        configured = bool(app.config.get("RSS_OWNER_USERNAME", "").strip() or app.config.get("RSS_ADMIN_USERNAME", "").strip())
         return jsonify(is_admin=is_admin(user_id), is_owner=is_owner(user_id), owner_configured=configured)
 
     @app.get(f"{API_PREFIX}/admin/accounts")

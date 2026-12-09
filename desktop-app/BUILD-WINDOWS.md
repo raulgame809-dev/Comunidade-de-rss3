@@ -1,24 +1,24 @@
-# RSS Companion para Windows
+# RSS Companion Desktop — pacote de fonte
 
-Esta pasta contém uma edição desktop empacotável do aplicativo RSS Companion. Ela abre a interface local em uma janela própria e não depende de navegador externo.
+Esta pasta contém a edição Electron do RSS Companion. O cliente foi parcialmente conectado à API HTTPS `https://dowloadrsscomunidade.pythonanywhere.com/api/v1`; isso ainda exige teste funcional contra o serviço publicado. O app preserva o fluxo de mídia/banner do perfil e apresenta erros de API dentro da interface sempre que possível. Isso não intercepta toda mensagem gerada pelo Windows ou por falhas do sistema operacional.
 
-## Gerar o instalador `.exe` no Windows
+## Gerar um instalador Windows pelo GitHub Actions
 
-1. Instale Node.js LTS.
-2. Abra o PowerShell nesta pasta (`desktop-app`).
-3. Execute:
+O workflow está em `.github/workflows/build-rss-desktop.yml` e usa um runner Windows hospedado pelo GitHub. Para executar:
 
-```powershell
-npm ci
-npm run dist:win
-```
+1. Envie os arquivos do projeto para o repositório GitHub, preservando a estrutura de pastas (inclua `desktop-app/` e `.github/workflows/build-rss-desktop.yml`).
+2. No GitHub, abra **Ações** e selecione **Build RSS Companion desktop**. Se ainda não aparecer, confirme que o arquivo `.github/workflows/build-rss-desktop.yml` está no branch padrão e que Actions estão permitidas.
+3. Clique em **Executar workflow**, escolha o branch publicado e confirme.
+4. Aguarde o trabalho terminar. Abra a execução concluída; em **Artefatos**, baixe `RSS-Companion-Windows`. O `.exe` gerado é artefato de teste até que instalação, atualização, assinatura e conexão com o servidor sejam verificadas.
 
-4. O instalador será criado em `release/`.
+O workflow também roda quando mudanças são enviadas a `desktop-app/**` ou ao próprio workflow. Não é necessário GitHub Desktop. Se for executar localmente em Windows, abra PowerShell nesta pasta e rode `npm ci` e `npm run dist:win`; o resultado fica em `release/`.
 
-Para apenas abrir o aplicativo durante o desenvolvimento, use `npm start`.
+## Limites importantes
 
-## O que esta edição faz e o que ainda não faz
-
-A janela, navegação, formulários e simulações incluídas no HTML funcionam localmente. Esta edição não possui servidor/API, contas reais, mensagens entre dispositivos, envio de e-mail nem revisão compartilhada de relatórios. A troca de perfil é local. Portanto, o instalador não deve ser divulgado como um serviço online pronto.
-
-O arquivo `index.html` é uma cópia da interface independente em `../preview/index.html`, com a linguagem visual adaptada para o aplicativo desktop. O original da prévia continua preservado.
+- O código fonte não é um instalador e nenhum `.exe` acompanha este pacote.
+- A integração com a API é parcial; não foi validado o fluxo completo no Electron contra o servidor público.
+- Algumas áreas ainda são locais ou não integradas, incluindo conversas/mensagens persistentes, amistosos, relatórios de comprovante e parte da moderação/estatísticas.
+- Os totais do Top GK agora são mensais e separados por plataforma no backend, mas só entram no ranking depois da confirmação administrativa. A confirmação precisa registrar uma referência de conferência; o app não valida automaticamente o relatório original.
+- A alteração de banner usa o endpoint de mídia e precisa de teste funcional autenticado no Electron.
+- Erros da API são apresentados na interface da aplicação. Erros nativos de Windows, encerramentos forçados e falhas fora do controle do app não podem ser garantidamente substituídos por uma tela própria.
+- Não publique credenciais, `.env`, banco de dados nem dados de usuários junto com os fontes.

@@ -54,6 +54,38 @@ class CompanionApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 201, response.get_json())
 
+    def test_bootstrap_admin_uses_unique_site_username_not_display_alias(self):
+        account = self.register("DitadormbappeOFC", "admin-test-password-long")
+        status = self.client.get("/api/v1/admin/status", headers=self.headers(account)).get_json()
+        self.assertTrue(status["is_admin"])
+        self.assertFalse(status["is_owner"])
+
+        # A matching display name alone must not grant admin rights.
+        updated = self.client.put("/api/v1/me/profile", headers=self.headers(self.alice), json={
+            "display_name": "DitadormbappeOFC", "game_username": "rbAlice_1", "position": "GK", "platform": "PC",
+        })
+        self.assertEqual(updated.status_code, 200)
+        ordinary = self.client.get("/api/v1/admin/status", headers=self.headers(self.alice)).get_json()
+        self.assertFalse(ordinary["is_admin"])
+
+    def test_monthly_top_gk_uses_only_admin_confirmed_saves_and_profile_platform(self):
+        admin = self.register("DitadormbappeOFC", "admin-stats-password-long")
+        gk = self.register("Keeper_01", "keeper-test-password-long")
+        changed = self.client.put("/api/v1/me/profile", headers=self.headers(gk), json={
+            "display_name": "Keeper_01", "game_username": "KeeperRoblox1", "position": "GK", "platform": "Mobile", "bio": "",
+        })
+        self.assertEqual(changed.status_code, 200, changed.get_json())
+        body = {"username": "Keeper_01", "season": "2026-12", "saves": 42, "source_note": "Relatórios conferidos da temporada"}
+        submitted = self.client.post("/api/v1/admin/top-gk", headers=self.headers(admin), json=body)
+        self.assertEqual(submitted.status_code, 201, submitted.get_json())
+        board = self.client.get("/api/v1/rankings/top-gk?season=2026-12&platform=Mobile", headers=self.headers(self.alice))
+        self.assertEqual(board.status_code, 200)
+        self.assertEqual(board.get_json()["entries"][0]["saves"], 42)
+        console = self.client.get("/api/v1/rankings/top-gk?season=2026-12&platform=Console", headers=self.headers(self.alice))
+        self.assertEqual(console.get_json()["entries"], [])
+        denied = self.client.post("/api/v1/admin/top-gk", headers=self.headers(self.alice), json=body)
+        self.assertEqual(denied.status_code, 403)
+
     def test_download_page_and_api_are_served_by_same_flask_app(self):
         page = self.client.get("/")
         self.assertEqual(page.status_code, 200)

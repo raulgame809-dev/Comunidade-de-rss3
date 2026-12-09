@@ -19,6 +19,7 @@
     "asar": true,
     "files": [
       "main.cjs",
+      "preload.cjs",
       "index.html",
       "rss-icon.ico"
     ],

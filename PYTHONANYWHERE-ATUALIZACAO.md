@@ -1,0 +1,32 @@
+# Atualização do backend no PythonAnywhere
+
+O domínio informado pelo usuário é `https://dowloadrsscomunidade.pythonanywhere.com/`. A rota pública `/api/v1/health` respondeu `status: ok` durante a inspeção. Este arquivo e o pacote de backend são **para publicação manual**; não foram enviados ao PythonAnywhere por esta conversa.
+
+## Segurança antes de substituir arquivos
+
+1. Faça uma cópia dos arquivos atualmente publicados no PythonAnywhere.
+2. **Não apague nem substitua o banco SQLite nem a pasta de perfis** (`data/companion.sqlite3` e `data/perfis`). O pacote de atualização não contém esses dados.
+3. Preserve as variáveis secretas já configuradas, especialmente `RESEND_API_KEY` e `RSS_EMAIL_FROM`.
+4. Atualize os arquivos da aplicação a partir do pacote de backend e recarregue a aplicação Web no painel PythonAnywhere.
+
+## Administrador inicial
+
+O backend usa o campo `username` único da conta, não o apelido de exibição. Configure no ambiente PythonAnywhere, antes de importar `app.py`:
+
+```python
+import os
+os.environ['RSS_ADMIN_USERNAME'] = 'DitadormbappeOFC'
+```
+
+O valor é comparado sem diferenciar maiúsculas/minúsculas. A conta precisa existir com esse nick único do site. O acesso administrativo não é concedido a uma conta apenas por ter esse texto como apelido de exibição.
+
+`RSS_OWNER_USERNAME` é uma configuração separada para a conta proprietária que pode conceder/remover outros administradores. Não altere a configuração existente sem necessidade.
+
+## Verificação depois do reload
+
+1. Abra `https://dowloadrsscomunidade.pythonanywhere.com/api/v1/health`; a resposta esperada inclui `"status":"ok"`.
+2. Entre no aplicativo com uma conta de teste e confirme login, perfil e carregamento do banner.
+3. Confirme que a conta cujo nick único é `DitadormbappeOFC` recebe `is_admin: true` em `/api/v1/admin/status` após autenticar.
+4. Só publique o link do `.exe` depois de gerar e testar um instalador Windows. O botão de download continua desativado até existir esse arquivo.
+
+Não envie senha da conta PythonAnywhere, token de API ou chave Resend em arquivos ou mensagens. O `.env.example` não contém segredos reais.
