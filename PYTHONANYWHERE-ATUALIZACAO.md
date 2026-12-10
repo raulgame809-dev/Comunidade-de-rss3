@@ -14,6 +14,10 @@ O domínio informado pelo usuário é `https://dowloadrsscomunidade.pythonanywhe
 
 A versão atual do app envia texto pelo backend. Mensagens ficam armazenadas no SQLite do servidor sem expiração automática neste momento; não há criptografia ponta a ponta. Isso é chat individual entre amigos aceitos, não P2P, grupos ou chamadas.
 
+## Exclusão da própria conta
+
+A atualização do app adiciona `DELETE /api/v1/me/account`. Para que o botão de exclusão funcione, publique o `app.py` atualizado e recarregue o Web app. A rota exige sessão autenticada, senha atual e confirmação do nick; remove os dados e mídias da própria conta e invalida as sessões. Contas administrativas e contas com registros administrativos dependentes são bloqueadas para evitar perder o acesso de administração ou apagar registros vinculados. Faça o teste somente com uma conta descartável: a exclusão é permanente. Não substitua o banco SQLite nem a pasta de perfis.
+
 ## Administrador inicial
 
 O backend usa o campo `username` único da conta, não o apelido de exibição. Configure no ambiente PythonAnywhere, antes de importar `app.py`:

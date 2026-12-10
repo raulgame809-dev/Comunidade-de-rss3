@@ -547,6 +547,43 @@ class CompanionApiTests(unittest.TestCase):
         wrong = self.client.post("/api/v1/auth/login", json={"username": "Alice_1", "password": "not-the-right-password"})
         self.assertEqual(wrong.status_code, 401)
 
+    def test_account_deletion_requires_reauthentication_and_cascades_user_data(self):
+        avatar = self.profile_dir / f"{self.alice_id}-avatar.png"
+        avatar.write_bytes(b"test-avatar")
+        profile = self.profile_dir / f"{self.alice_id}.json"
+        self.assertTrue(profile.exists())
+
+        bad_password = self.client.delete("/api/v1/me/account", headers=self.headers(self.alice), json={
+            "password": "not-the-right-password", "confirmation_username": "Alice_1",
+        })
+        self.assertEqual(bad_password.status_code, 401)
+        wrong_name = self.client.delete("/api/v1/me/account", headers=self.headers(self.alice), json={
+            "password": "a-very-long-test-password", "confirmation_username": "Bob_22",
+        })
+        self.assertEqual(wrong_name.status_code, 400)
+
+        deleted = self.client.delete("/api/v1/me/account", headers=self.headers(self.alice), json={
+            "password": "a-very-long-test-password", "confirmation_username": "Alice_1",
+        })
+        self.assertEqual(deleted.status_code, 200, deleted.get_json())
+        self.assertFalse(profile.exists())
+        self.assertFalse(avatar.exists())
+        self.assertEqual(self.client.get("/api/v1/me/profile", headers=self.headers(self.alice)).status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/friends", headers=self.headers(self.bob)).get_json()["friends"], [])
+        login = self.client.post("/api/v1/auth/login", json={"username": "Alice_1", "password": "a-very-long-test-password"})
+        self.assertEqual(login.status_code, 401)
+
+    def test_account_deletion_blocks_admin_accounts_and_requires_login(self):
+        admin = self.register("DitadormbappeOFC", "admin-test-password-long")
+        denied = self.client.delete("/api/v1/me/account", headers=self.headers(admin), json={
+            "password": "admin-test-password-long", "confirmation_username": "DitadormbappeOFC",
+        })
+        self.assertEqual(denied.status_code, 409)
+        no_session = self.client.delete("/api/v1/me/account", json={
+            "password": "a-very-long-test-password", "confirmation_username": "Alice_1",
+        })
+        self.assertEqual(no_session.status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()

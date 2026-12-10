@@ -620,6 +620,54 @@ def create_app(test_config: dict | None = None) -> Flask:
         get_db().commit()
         return jsonify(logged_out=True)
 
+    @app.delete(f"{API_PREFIX}/me/account")
+    @require_auth
+    def delete_my_account():
+        body = json_object()
+        if not body or not isinstance(body.get("password"), str) or not isinstance(body.get("confirmation_username"), str):
+            return api_error("Confirme sua senha e digite seu nick do site para excluir a conta.", 400)
+        user_id = g.current_user["user_id"]
+        username = g.current_user["username"]
+        if body["confirmation_username"].strip().casefold() != username.casefold():
+            return api_error("O nick de confirmação não corresponde à sua conta.", 400)
+        account = get_db().execute("SELECT password_hash FROM users WHERE user_id=?", (user_id,)).fetchone()
+        if account is None or not check_password_hash(account["password_hash"], body["password"]):
+            return api_error("A senha atual está incorreta.", 401)
+        if is_admin(user_id):
+            return api_error("Contas de administração não podem ser excluídas por este menu. Transfira os acessos primeiro.", 409)
+
+        connection = get_db()
+        connection.execute("BEGIN IMMEDIATE")
+        # Preserve records with restrictive foreign keys instead of silently orphaning them.
+        blockers = (
+            ("tournaments", "created_by"),
+            ("admin_accounts", "granted_by"),
+            ("user_bans", "banned_by"),
+            ("goalkeeper_season_totals", "confirmed_by"),
+        )
+        for table, column in blockers:
+            if connection.execute(f"SELECT 1 FROM {table} WHERE {column}=? LIMIT 1", (user_id,)).fetchone():
+                connection.rollback()
+                return api_error("Há registros administrativos ligados a esta conta. Peça à administração para transferi-los antes da exclusão.", 409)
+        try:
+            connection.execute("UPDATE reports SET reviewed_by=NULL WHERE reviewed_by=?", (user_id,))
+            connection.execute("DELETE FROM users WHERE user_id=?", (user_id,))
+            connection.commit()
+        except sqlite3.IntegrityError:
+            connection.rollback()
+            return api_error("Não foi possível excluir a conta porque há registros ligados a ela.", 409)
+
+        # The account is already deleted from the database; remove its private profile and uploads.
+        directory = Path(app.config["PROFILE_DIR"])
+        try:
+            with PROFILE_LOCK:
+                for path in [profile_file(user_id), *directory.glob(f"{user_id}-*")]:
+                    if path.is_file():
+                        path.unlink()
+        except OSError:
+            app.logger.exception("A conta %s foi removida, mas alguns arquivos de perfil ficaram pendentes de limpeza", user_id)
+        return jsonify(deleted=True)
+
     @app.get(f"{API_PREFIX}/me")
     @require_auth
     def me():

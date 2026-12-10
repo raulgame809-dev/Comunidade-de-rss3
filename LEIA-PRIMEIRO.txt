@@ -1,5 +1,9 @@
-FONTE ATUALIZADA RSS COMPANION
+RSS Companion — atualização de configurações (código-fonte)
 
-Corrige handlers ausentes que impediam cliques (auth, navegação, busca, perfil) e inclui os últimos arquivos do backend e da página.
-A fonte precisa ser empacotada novamente para substituir um .exe já criado. Este ZIP não contém .exe.
-Não contém banco de dados nem segredos. Backend de produção ainda precisa ter seu app.py atualizado e recarregado no PythonAnywhere.
+Este ZIP contém os fontes do cliente desktop e do backend para atualização manual. NÃO é um instalador .exe e não foi testado visualmente em Electron.
+
+Para o cliente Windows, substitua os fontes correspondentes e gere/teste um novo instalador em um ambiente Windows com Node/Electron.
+Para que a exclusão da conta funcione, envie o app.py atualizado ao PythonAnywhere e recarregue o Web app. Faça backup do backend, mas preserve data/companion.sqlite3 e data/perfis.
+
+Leia ATUALIZACAO-CONFIGURACOES-DESKTOP.md e PYTHONANYWHERE-ATUALIZACAO.md antes de publicar.
+Nenhum banco de dados, segredo, token ou arquivo .env está incluído.
