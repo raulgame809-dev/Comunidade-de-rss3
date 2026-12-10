@@ -1,0 +1,54 @@
+name: Build RSS Companion for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'client_flutter/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - name: Get source
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Windows runner files
+        shell: pwsh
+        working-directory: client_flutter
+        run: |
+          if (!(Test-Path 'windows/CMakeLists.txt')) {
+            flutter create --platforms=windows --project-name rss_companion_client .
+          }
+
+      - name: Resolve packages
+        working-directory: client_flutter
+        run: flutter pub get
+
+      - name: Build release
+        working-directory: client_flutter
+        run: flutter build windows --release
+
+      - name: Package app and its required DLLs
+        shell: pwsh
+        working-directory: client_flutter
+        run: |
+          Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath 'build/rss-companion-windows-release.zip' -Force
+
+      - name: Publish downloadable build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rss-companion-windows-release
+          path: client_flutter/build/rss-companion-windows-release.zip
+          if-no-files-found: error
+          retention-days: 14
