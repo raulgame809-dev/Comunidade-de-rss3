@@ -8,6 +8,6 @@ Para aplicar no GitHub:
 1. Abra o repositório do RSS Companion.
 2. Substitua os arquivos existentes nos mesmos caminhos pelos arquivos desta pasta.
 3. Faça commit das alterações.
-4. Para os usuários receberem a correção, ainda será necessário gerar e distribuir uma nova versão do instalador Windows.
+4. Gere e distribua uma nova versão do instalador Windows para que a correção chegue ao app instalado.
 
-A correção local sincroniza as filas de denúncias e relatórios de jogo com a API, carrega comprovantes e liga os botões de revisão aos endpoints administrativos. O envio de relatório de jogo também passa a usar o servidor.
+A interface sincroniza as filas administrativas com o servidor, carrega comprovantes e liga as ações aos endpoints de revisão. Ao clicar em Administração, verifica novamente a permissão no servidor e exibe o erro em vez de redirecionar silenciosamente para Início.
