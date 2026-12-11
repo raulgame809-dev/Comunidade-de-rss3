@@ -1,0 +1,17 @@
+RSS Companion — Admin Review v6 (instalador Windows)
+
+O GitHub não aceita arquivos com mais de 100 MB, por isso o instalador
+RSS-Companion-Windows-Admin-Review-v6.exe (125 MB) está dividido em
+duas partes 7z neste diretório.
+
+Para montar o instalador:
+1. Baixe os dois arquivos:
+   - RSS-Companion-Windows-Admin-Review-v6.7z.001 (94 MB)
+   - RSS-Companion-Windows-Admin-Review-v6.7z.002 (31 MB)
+2. Coloque os dois na MESMA pasta.
+3. Instale o 7-Zip (https://www.7-zip.org) se ainda não tiver.
+4. Clique com o botão direito no arquivo .7z.001 -> 7-Zip -> Extrair aqui.
+5. Você terá o RSS-Companion-Windows-Admin-Review-v6.exe (125 MB).
+6. Execute o .exe para instalar a v6.
+
+Se o Windows avisar "App nao reconhecido": Mais informacoes -> Executar assim mesmo.
