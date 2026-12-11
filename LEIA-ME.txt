@@ -1,0 +1,13 @@
+RSS Companion — correção da Administração Windows
+
+Conteúdo:
+- rss-companion/desktop-app/index.html
+- rss-companion/desktop-app/main.cjs
+
+Para aplicar no GitHub:
+1. Abra o repositório do RSS Companion.
+2. Substitua os arquivos existentes nos mesmos caminhos pelos arquivos desta pasta.
+3. Faça commit das alterações.
+4. Para os usuários receberem a correção, ainda será necessário gerar e distribuir uma nova versão do instalador Windows.
+
+A correção local sincroniza as filas de denúncias e relatórios de jogo com a API, carrega comprovantes e liga os botões de revisão aos endpoints administrativos. O envio de relatório de jogo também passa a usar o servidor.
