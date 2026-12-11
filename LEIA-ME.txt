@@ -1,19 +1,14 @@
-RSS Companion — correção de carregamento da Administração Windows
+RSS Companion — fonte atualizada para a tela Administração Windows
 
-Arquivos para substituir no repositório:
+Substitua no GitHub, mantendo os caminhos:
 - rss-companion/desktop-app/index.html
 - rss-companion/desktop-app/main.cjs
 
-Mudanças incluídas:
-- A tela anterior é limpa ao abrir Administração; o app mostra carregamento e revalida a permissão.
-- Evita que uma navegação anterior e mais lenta sobrescreva a página atual.
-- Busca as filas de denúncias e relatórios sem baixar previamente todos os comprovantes. O comprovante só é buscado ao clicar em “Ver comprovante”.
-- Uma solicitação de API que exceder 35 segundos passa a exibir uma mensagem de erro em vez de deixar a tela carregando indefinidamente.
+Correção principal: a tela administrativa é renderizada imediatamente, sem esperar a resposta da API. A sincronização da permissão e das filas ocorre depois, em segundo plano. Se a API não responder em 10 segundos, aparece um aviso; se falhar, a mensagem de erro fica na própria Administração. Os comprovantes são carregados sob demanda e as chamadas de API têm timeout.
 
-Aplicação:
-1. Substitua os arquivos indicados no GitHub, preservando os caminhos.
-2. Faça commit.
-3. Rode o workflow `.github/workflows/build-rss-desktop.yml` em Actions e baixe o artefato `RSS-Companion-Windows`.
-4. Instale o novo artefato para testar.
+Para gerar o instalador atualizado:
+1. Faça commit dos arquivos no branch usado pelo projeto.
+2. Em GitHub > Actions, execute “Build RSS Companion desktop” (ou aguarde o workflow disparado pelo commit).
+3. Baixe o artefato “RSS-Companion-Windows” da execução concluída e instale-o.
 
-Este ZIP contém fonte, não um EXE instalável.
+Este ZIP contém código-fonte, não um EXE.
